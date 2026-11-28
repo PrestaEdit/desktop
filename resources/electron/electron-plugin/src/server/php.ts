@@ -10,6 +10,7 @@ import getPort, { portNumbers } from 'get-port';
 import { createServer } from 'net';
 import { join } from 'path';
 import { promisify } from 'util';
+import { bootstrapCacheIsWritable } from './bootstrapCache.js';
 import { ProcessResult } from './ProcessResult.js';
 import state from './state.js';
 
@@ -419,7 +420,10 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
     }
 
     // Cache the project
-    if (shouldOptimize()) {
+    // A secure build caches into userData; otherwise the app folder must be writable.
+    if (shouldOptimize() && !runningSecureBuild() && !bootstrapCacheIsWritable(appPath)) {
+        console.log('Skipping view and route caching: the app folder is read-only.');
+    } else if (shouldOptimize()) {
         console.log('Caching view and routes...');
 
         const result = callPhpSync(['artisan', 'optimize'], phpOptions, phpIniSettings);
